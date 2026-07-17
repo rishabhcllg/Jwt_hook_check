@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JWT Auditor Report - {{ report.target.url }}</title>
+<style>
+:root {
+  --bg: #0f1419; --panel: #1a1f27; --text: #e6e8eb; --muted: #8b949e;
+  --border: #2d333b; --accent: #58a6ff;
+  --sev-critical: #f85149; --sev-high: #ff8c42; --sev-medium: #d4a72c;
+  --sev-low: #58a6ff; --sev-info: #8b949e;
+}
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+       background: var(--bg); color: var(--text); margin: 0; padding: 2rem; line-height: 1.5; }
+.container { max-width: 1100px; margin: 0 auto; }
+h1 { margin: 0 0 0.5rem; font-size: 1.8rem; }
+h2 { margin: 2rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+.meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+.meta code { background: var(--panel); padding: 2px 6px; border-radius: 3px; }
+.exec-summary { background: var(--panel); border-left: 3px solid var(--accent);
+                padding: 1rem 1.5rem; border-radius: 4px; margin: 1.5rem 0; }
+.summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin: 1.5rem 0; }
+.summary-card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+                padding: 1rem; text-align: center; }
+.summary-card .n { font-size: 2rem; font-weight: 700; }
+.summary-card .l { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+.sev-critical .n { color: var(--sev-critical); } .sev-high .n { color: var(--sev-high); }
+.sev-medium .n { color: var(--sev-medium); } .sev-low .n { color: var(--sev-low); }
+.sev-info .n { color: var(--sev-info); }
+.finding { background: var(--panel); border: 1px solid var(--border); border-left-width: 4px;
+           border-radius: 6px; padding: 1.25rem 1.5rem; margin: 1rem 0; }
+.finding.sev-critical { border-left-color: var(--sev-critical); }
+.finding.sev-high { border-left-color: var(--sev-high); }
+.finding.sev-medium { border-left-color: var(--sev-medium); }
+.finding.sev-low { border-left-color: var(--sev-low); }
+.finding.sev-info { border-left-color: var(--sev-info); }
+.finding h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 0.7rem;
+         font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 0.5rem; }
+.badge.sev-critical { background: var(--sev-critical); color: #fff; }
+.badge.sev-high { background: var(--sev-high); color: #fff; }
+.badge.sev-medium { background: var(--sev-medium); color: #000; }
+.badge.sev-low { background: var(--sev-low); color: #fff; }
+.badge.sev-info { background: var(--sev-info); color: #fff; }
+.narrative { color: var(--muted); font-style: italic; margin: 0.5rem 0; padding: 0.5rem 0.75rem;
+             border-left: 2px solid var(--accent); background: rgba(88,166,255,0.05); }
+details { margin-top: 0.75rem; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+pre { background: #0d1117; border: 1px solid var(--border); border-radius: 4px; padding: 0.75rem;
+      overflow-x: auto; font-size: 0.8rem; }
+.remediation { margin-top: 0.75rem; padding: 0.75rem; background: rgba(88,166,255,0.05);
+               border-radius: 4px; font-size: 0.9rem; }
+.remediation strong { color: var(--accent); }
+.banner { background: #d4a72c22; border: 1px solid var(--sev-medium); border-radius: 4px;
+          padding: 0.75rem 1rem; margin: 1rem 0; color: var(--sev-medium); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>JWT &amp; API Security Auditor</h1>
+<div class="meta">
+  Target: <code>{{ report.target.method }} {{ report.target.url }}</code><br>
+  Scanned: {{ report.started_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}
+  {% if report.finished_at %}
+    &nbsp;|&nbsp; Duration: {{ ((report.finished_at - report.started_at).total_seconds()) | round(2) }}s
+  {% endif %}
+  &nbsp;|&nbsp; Checks run: {{ report.checks_run | length }}
+  {% if report.checks_skipped %}
+    (skipped: {{ report.checks_skipped | join(', ') }})
+  {% endif %}
+</div>
+
+{% if not report.llm_available %}
+<div class="banner">AI enrichment was skipped (local Ollama not reachable). Reports still show all structured findings.</div>
+{% endif %}
+
+{% if report.executive_summary %}
+<div class="exec-summary">
+  <strong>Executive Summary</strong>
+  <p>{{ report.executive_summary }}</p>
+</div>
+{% endif %}
+
+<div class="summary-grid">
+  {% set counts = report.severity_counts() %}
+  {% for label in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] %}
+  <div class="summary-card {{ label | sev_class }}">
+    <div class="n">{{ counts[label] }}</div>
+    <div class="l">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Findings ({{ report.findings | length }})</h2>
+
+{% if not report.findings %}
+<p style="color: var(--muted);">No findings - every check completed without raising an issue.</p>
+{% endif %}
+
+{% for f in report.findings | sort(attribute='severity', reverse=True) %}
+<div class="finding {{ f.severity.label | sev_class }}">
+  <h3>
+    <span class="badge {{ f.severity.label | sev_class }}">{{ f.severity.label }}</span>
+    {{ f.title }}
+  </h3>
+  <div style="color: var(--muted); font-size: 0.8rem; margin-bottom: 0.5rem;">
+    <code>{{ f.check }}</code>
+    {% if f.owasp_ref %} | {{ f.owasp_ref }}{% endif %}
+    {% if f.cwe %} | {{ f.cwe }}{% endif %}
+  </div>
+  <p>{{ f.description }}</p>
+  {% if f.narrative %}
+  <div class="narrative">AI: {{ f.narrative }}</div>
+  {% endif %}
+  <div class="remediation">
+    <strong>Fix:</strong> {{ f.remediation_ai or f.remediation }}
+  </div>
+  {% if f.evidence %}
+  <details>
+    <summary>Evidence</summary>
+    <pre>{{ f.evidence | tojson(indent=2) }}</pre>
+  </details>
+  {% endif %}
+</div>
+{% endfor %}
+
+</div>
+</body>
+</html>

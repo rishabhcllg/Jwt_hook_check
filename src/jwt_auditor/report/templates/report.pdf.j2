@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JWT Auditor Report - {{ report.target.url }}</title>
+<style>
+@page { size: A4; margin: 20mm 18mm; @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #666; } }
+body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #222; font-size: 10.5pt; line-height: 1.45; }
+h1 { font-size: 22pt; margin: 0 0 4pt; }
+h2 { font-size: 14pt; margin-top: 16pt; border-bottom: 1px solid #ccc; padding-bottom: 4pt; }
+h3 { font-size: 11pt; margin: 8pt 0 4pt; }
+.meta { color: #666; font-size: 9pt; margin-bottom: 12pt; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; }
+.exec-summary { background: #f0f4f8; border-left: 3px solid #2563eb; padding: 8pt 12pt; margin: 12pt 0; page-break-inside: avoid; }
+.summary-table { width: 100%; border-collapse: collapse; margin: 12pt 0; }
+.summary-table th, .summary-table td { padding: 6pt; text-align: center; border: 1px solid #ddd; }
+.summary-table th { background: #f8f8f8; font-weight: 600; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.05em; }
+.summary-table td.n { font-size: 16pt; font-weight: 700; }
+.critical { color: #b91c1c; } .high { color: #d97706; } .medium { color: #a16207; }
+.low { color: #2563eb; } .info { color: #6b7280; }
+.finding { page-break-inside: avoid; border: 1px solid #ddd; border-left: 4px solid #999; border-radius: 3px; padding: 10pt 12pt; margin: 8pt 0; }
+.finding.sev-critical { border-left-color: #b91c1c; } .finding.sev-high { border-left-color: #d97706; }
+.finding.sev-medium { border-left-color: #a16207; } .finding.sev-low { border-left-color: #2563eb; }
+.finding.sev-info { border-left-color: #6b7280; }
+.badge { display: inline-block; padding: 1pt 6pt; border-radius: 2pt; font-size: 8pt; font-weight: 700; text-transform: uppercase; color: #fff; margin-right: 4pt; }
+.badge.sev-critical { background: #b91c1c; } .badge.sev-high { background: #d97706; }
+.badge.sev-medium { background: #a16207; } .badge.sev-low { background: #2563eb; }
+.badge.sev-info { background: #6b7280; }
+.narrative { font-style: italic; color: #444; margin: 4pt 0; padding: 4pt 8pt; border-left: 2px solid #2563eb; background: #f0f4f8; }
+.remediation { margin-top: 6pt; padding: 6pt 8pt; background: #f0fdf4; border-left: 2px solid #059669; font-size: 10pt; }
+.checkmeta { color: #888; font-size: 8.5pt; margin: 2pt 0 6pt; }
+.action-list { background: #fefce8; border: 1px solid #eab308; border-radius: 3pt; padding: 10pt 14pt; margin: 12pt 0; page-break-inside: avoid; }
+.action-list ol { margin: 4pt 0 0 16pt; padding: 0; }
+</style>
+</head>
+<body>
+
+<h1>JWT &amp; API Security Auditor</h1>
+<div class="meta">
+  <strong>Target:</strong> <code>{{ report.target.method }} {{ report.target.url }}</code><br>
+  <strong>Scanned:</strong> {{ report.started_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}
+  {% if report.finished_at %} | {{ ((report.finished_at - report.started_at).total_seconds()) | round(2) }}s{% endif %}
+  | {{ report.checks_run | length }} checks
+</div>
+
+{% if report.executive_summary %}
+<div class="exec-summary">
+  <h3 style="margin-top: 0;">Executive Summary</h3>
+  <p>{{ report.executive_summary }}</p>
+</div>
+{% endif %}
+
+<h2>Severity Overview</h2>
+<table class="summary-table">
+  <tr>
+    {% for label in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] %}
+    <th class="{{ label | lower }}">{{ label }}</th>
+    {% endfor %}
+  </tr>
+  <tr>
+    {% set counts = report.severity_counts() %}
+    {% for label in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] %}
+    <td class="n {{ label | lower }}">{{ counts[label] }}</td>
+    {% endfor %}
+  </tr>
+</table>
+
+{% set critical_and_high = report.findings | selectattr('severity.value', 'ge', 3) | list %}
+{% if critical_and_high %}
+<div class="action-list">
+  <strong>Prioritised Action List</strong>
+  <ol>
+    {% for f in critical_and_high | sort(attribute='severity', reverse=True) %}
+    <li>[{{ f.severity.label }}] {{ f.title }}</li>
+    {% endfor %}
+  </ol>
+</div>
+{% endif %}
+
+<h2>Findings ({{ report.findings | length }})</h2>
+
+{% if not report.findings %}
+<p>No findings.</p>
+{% endif %}
+
+{% for f in report.findings | sort(attribute='severity', reverse=True) %}
+<div class="finding sev-{{ f.severity.label | lower }}">
+  <h3>
+    <span class="badge sev-{{ f.severity.label | lower }}">{{ f.severity.label }}</span>
+    {{ f.title }}
+  </h3>
+  <div class="checkmeta">
+    <code>{{ f.check }}</code>
+    {% if f.owasp_ref %} | {{ f.owasp_ref }}{% endif %}
+    {% if f.cwe %} | {{ f.cwe }}{% endif %}
+  </div>
+  <p>{{ f.description }}</p>
+  {% if f.narrative %}<div class="narrative">{{ f.narrative }}</div>{% endif %}
+  <div class="remediation"><strong>Fix:</strong> {{ f.remediation_ai or f.remediation }}</div>
+</div>
+{% endfor %}
+
+</body>
+</html>

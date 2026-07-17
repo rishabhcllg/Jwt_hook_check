@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime state
+data/
+public/reports/*.html
+public/reports/*.pdf
+*.log
+
+# Local demo artifacts
+demo.html
+demo.json
+demo.pdf
+scan-output/
+
+# Example demo servers
+examples/.pids
+examples/.logs/
+
+# Local-only docs
+docs/

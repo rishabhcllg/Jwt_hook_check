@@ -1,0 +1,10 @@
+import pathlib
+import sys
+
+here = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(here / "src"))
+
+from jwt_auditor.cli import app
+
+if __name__ == "__main__":
+    app()

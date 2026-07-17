@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jwt-auditor"
+version = "0.1.0"
+description = "JWT and API security auditor. Automated OWASP API Top 10 and JWT attack scanner with optional local-LLM enrichment."
+readme = "ReadMe.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "cyber_attack_2" }]
+keywords = ["jwt", "security", "owasp", "api", "pentest", "audit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+dependencies = [
+    "pyjwt[crypto]>=2.8.0",
+    "cryptography>=42.0",
+    "httpx>=0.27",
+    "typer>=0.12",
+    "rich>=13.7",
+    "jinja2>=3.1",
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "weasyprint>=62.0",
+    "customtkinter>=5.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+    "flask>=3.0",
+]
+
+[project.scripts]
+jwt-auditor = "jwt_auditor.cli:app"
+
+[project.urls]
+Documentation = "https://github.com/local/jwt-auditor"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+jwt_auditor = [
+    "wordlists/*.txt",
+    "report/templates/*.j2",
+    "storage/*.sql",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::jwt.warnings.InsecureKeyLengthWarning",
+]
