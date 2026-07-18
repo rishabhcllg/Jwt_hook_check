@@ -23,6 +23,7 @@ DEMO_APPS: list[DemoApp] = [
     DemoApp("Vulnerable Bank",      "vulnerable_bank",      5556),
     DemoApp("Vulnerable Ecommerce", "vulnerable_ecommerce", 5557),
     DemoApp("Vulnerable Admin",     "vulnerable_admin",     5558),
+    DemoApp("Secure API",           "secure_api",           5559),
 ]
 
 _PIDS: dict[str, subprocess.Popen] = {}

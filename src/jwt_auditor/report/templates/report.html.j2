@@ -54,6 +54,10 @@ pre { background: #0d1117; border: 1px solid var(--border); border-radius: 4px; 
 .remediation strong { color: var(--accent); }
 .banner { background: #d4a72c22; border: 1px solid var(--sev-medium); border-radius: 4px;
           padding: 0.75rem 1rem; margin: 1rem 0; color: var(--sev-medium); font-size: 0.9rem; }
+.coverage { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.coverage th, .coverage td { padding: 0.65rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.coverage th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
+.status-clean { color: #3fb950; } .status-findings { color: var(--sev-medium); } .status-error { color: var(--sev-high); }
 </style>
 </head>
 <body>
@@ -92,6 +96,24 @@ pre { background: #0d1117; border: 1px solid var(--border); border-radius: 4px; 
   </div>
   {% endfor %}
 </div>
+
+{% if report.check_results %}
+<h2>Check Coverage</h2>
+<p style="color: var(--muted);">Every completed check is listed below, including tests that found no issue.</p>
+<table class="coverage">
+  <tr><th>Check</th><th>How it was tested</th><th>Outcome</th></tr>
+  {% for result in report.check_results %}
+  <tr>
+    <td><code>{{ result.check }}</code></td>
+    <td>{{ result.method }}</td>
+    <td class="status-{{ result.status }}">
+      {% if result.status == 'clean' %}No issue found{% elif result.status == 'findings' %}{{ result.finding_count }} finding{{ '' if result.finding_count == 1 else 's' }}{% else %}Could not complete{% endif %}
+      {% if result.error %}<br><small>{{ result.error }}</small>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
 
 <h2>Findings ({{ report.findings | length }})</h2>
 

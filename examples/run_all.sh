@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start (or stop) every vulnerable demo target.
+# Start (or stop) every bundled demo target.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -24,6 +24,7 @@ APPS=(
   "vulnerable_bank:5556"
   "vulnerable_ecommerce:5557"
   "vulnerable_admin:5558"
+  "secure_api:5559"
 )
 
 start() {

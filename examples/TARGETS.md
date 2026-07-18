@@ -1,8 +1,9 @@
-# Vulnerable demo targets
+# Demo targets
 
-Four Flask apps, each on its own port, each intentionally broken. Start
-them all at once with `bash run_all.sh` from this folder. Each app prints
-its two demo JWTs on startup - copy them from the log.
+Four intentionally vulnerable Flask apps and one secure comparison target,
+each on its own port. Start them all at once with `bash run_all.sh` from this
+folder. The vulnerable apps print two demo JWTs on startup; the secure target
+uses its documented login endpoint.
 
 | App | Port | Secret / Key | Primary vulns | See |
 |-----|------|--------------|---------------|-----|
@@ -10,6 +11,7 @@ its two demo JWTs on startup - copy them from the log.
 | vulnerable_bank       | 5556 | HS256 `bank123`   | Mass assignment on transfer, admin function auth, BOLA on accounts | [VULNS](vulnerable_bank/VULNS.md) |
 | vulnerable_ecommerce  | 5557 | HS256 `shop123`   | Price tampering, hidden internal fields, verbose 500s | [VULNS](vulnerable_ecommerce/VULNS.md) |
 | vulnerable_admin      | 5558 | RS256 + JWKS      | Algorithm confusion, kid injection, RSA->HS256 downgrade | [VULNS](vulnerable_admin/VULNS.md) |
+| secure_api            | 5559 | Ephemeral strong HS256 key | Secure JWT/API implementation comparison | [README](secure_api/README.md) |
 
 ## Endpoint table
 
@@ -50,6 +52,18 @@ its two demo JWTs on startup - copy them from the log.
 | `/users/<id>`            | GET | BOLA, excessive data on admin (`ssh_key`) | `curl -H "Authorization: Bearer <A>" http://localhost:5558/users/admin` |
 | `/admin`                 | GET | Broken function auth | `curl -H "Authorization: Bearer <A>" http://localhost:5558/admin` |
 | `/openapi.json`          | GET | Improper inventory | `curl http://localhost:5558/openapi.json` |
+
+### secure_api (5559)
+
+| Endpoint | Method | Expected behavior | Curl |
+|----------|--------|-------------------|------|
+| `/health` | GET | Minimal unauthenticated health response | `curl http://localhost:5559/health` |
+| `/login` | POST | Issues a short-lived, fully validated JWT after rate-limited login | `curl -X POST -H 'Content-Type: application/json' -d '{"username":"user-1","password":"pass1"}' http://localhost:5559/login` |
+| `/me` | GET | Returns only the authenticated user's safe fields | `curl -H "Authorization: Bearer <A>" http://localhost:5559/me` |
+| `/users/<id>` | GET | Enforces self-or-admin access | `curl -H "Authorization: Bearer <A>" http://localhost:5559/users/user-2` |
+| `/orders/<id>` | GET | Enforces order ownership | `curl -H "Authorization: Bearer <A>" http://localhost:5559/orders/2` |
+| `/transfer` | POST | Allows only validated transfers from the caller's account | `curl -X POST -H "Authorization: Bearer <A>" -H 'Content-Type: application/json' -d '{"from":"1001","to":"1002","amount":10}' http://localhost:5559/transfer` |
+| `/admin/audit-log` | GET | Requires the admin role | `curl -H "Authorization: Bearer <A>" http://localhost:5559/admin/audit-log` |
 
 ## Fastest demo path
 

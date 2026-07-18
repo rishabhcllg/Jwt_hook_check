@@ -46,7 +46,7 @@ Sanity check:
 
 ## 3. First scan against the demo target
 
-Terminal 1 - start the four demo apps:
+Terminal 1 - start the bundled demo apps (four vulnerable targets and one secure comparison API):
 
     bash examples/run_all.sh
 

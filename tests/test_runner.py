@@ -65,6 +65,7 @@ def test_runner_collects_findings(isolated_registry, hs256_token):
     assert "stub_ok" in report.checks_run
     assert len(report.findings) == 1
     assert report.findings[0].check == "stub_ok"
+    assert report.check_results[0].status == "findings"
 
 
 def test_runner_isolates_check_exceptions(isolated_registry, hs256_token):
@@ -91,6 +92,24 @@ def test_runner_skips_aggressive_only_in_safe_mode(isolated_registry, hs256_toke
     )
     assert "stub_aggressive" in report.checks_skipped
     assert not any(f.check == "stub_aggressive" for f in report.findings)
+
+
+def test_runner_records_clean_check_method(isolated_registry, hs256_token):
+    class CleanCheck:
+        name = "stub_clean"
+        category = "api"
+        aggressive_only = False
+
+        def run(self, ctx: ScanContext) -> list[Finding]:
+            return []
+
+    register(CleanCheck())
+    report = run_scan(
+        ScanTarget(url="http://localhost/x"), hs256_token,
+        config=ScanConfig(llm_enabled=False), http=ThrottledClient(client=httpx.Client()),
+    )
+    assert report.check_results[0].status == "clean"
+    assert "configured test routine" in report.check_results[0].method
 
 
 def test_runner_only_filter_excludes_others(isolated_registry, hs256_token):

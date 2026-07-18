@@ -262,6 +262,7 @@ class ReportsScreen(ctk.CTkFrame):
         finished = _fmt_time(report.get("finished_at"))
         duration = _duration(report.get("started_at"), report.get("finished_at"))
         checks = len(report.get("checks_run", []))
+        check_results = report.get("check_results", [])
 
         meta_line = f"scan {scan_id[:8]}    started {started}"
         if finished:
@@ -326,6 +327,28 @@ class ReportsScreen(ctk.CTkFrame):
                 ).pack(fill="x", padx=16, pady=1)
             ctk.CTkLabel(action_card, text="", height=4).pack()
 
+        if check_results:
+            coverage = ctk.CTkFrame(self._scroll, fg_color=BG_CARD, corner_radius=8)
+            coverage.pack(fill="x", pady=(0, 12))
+            ctk.CTkLabel(
+                coverage, text="Check coverage",
+                font=ctk.CTkFont(size=12, weight="bold"),
+                text_color=FG_MUTED, anchor="w",
+            ).pack(fill="x", padx=12, pady=(10, 4))
+            for result in check_results:
+                status = result.get("status", "")
+                outcome = "No issue found" if status == "clean" else (
+                    f"{result.get('finding_count', 0)} finding(s)" if status == "findings" else "Could not complete"
+                )
+                ctk.CTkLabel(
+                    coverage,
+                    text=f"{outcome} — {result.get('check', '')}\n{result.get('method', '')}",
+                    wraplength=820, justify="left", anchor="w",
+                    font=ctk.CTkFont(size=11),
+                    text_color="#86efac" if status == "clean" else FG_MUTED,
+                ).pack(fill="x", padx=12, pady=3)
+            ctk.CTkLabel(coverage, text="", height=4).pack()
+
         ctk.CTkLabel(
             self._scroll,
             text=f"Findings ({len(findings)})",
@@ -335,7 +358,7 @@ class ReportsScreen(ctk.CTkFrame):
 
         if not findings:
             ctk.CTkLabel(
-                self._scroll, text="No findings.",
+                self._scroll, text="No findings. See Check coverage above for the tests performed.",
                 text_color=FG_MUTED,
                 font=ctk.CTkFont(size=12),
             ).pack(pady=20)

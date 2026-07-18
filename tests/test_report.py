@@ -13,6 +13,7 @@ def _sample_report() -> Report:
     r.finished_at = datetime.now(timezone.utc)
     r.executive_summary = "Two critical issues found."
     r.checks_run = ["jwt_alg_none", "api_bola"]
+    r.check_results = []
     r.add(Finding(
         check="jwt_alg_none", severity=Severity.CRITICAL,
         title="alg:none accepted", description="server accepts unsigned JWTs",
@@ -32,6 +33,18 @@ def test_html_render_contains_findings():
     assert "BOLA cross-tenant" in out
     assert "CRITICAL" in out
     assert "Two critical issues found" in out
+
+
+def test_html_render_shows_clean_check_coverage():
+    report = _sample_report()
+    from jwt_auditor.models import CheckResult
+    report.check_results.append(CheckResult(
+        check="api_bola", method="Compared two user tokens.", status="clean",
+    ))
+    out = html_report.render(report)
+    assert "Check Coverage" in out
+    assert "Compared two user tokens." in out
+    assert "No issue found" in out
 
 
 def test_json_render_roundtrips():

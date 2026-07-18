@@ -29,7 +29,7 @@ class TargetsScreen(ctk.CTkFrame):
 
         ctk.CTkLabel(
             scroll,
-            text="Start one of the bundled vulnerable demo servers, or point the scanner at your own URL.",
+            text="Start a bundled demo server (including a secure comparison target), or point the scanner at your own URL.",
             text_color=FG_MUTED,
             font=ctk.CTkFont(size=12),
             anchor="w",
@@ -158,7 +158,10 @@ class TargetsScreen(ctk.CTkFrame):
             url=f"http://localhost:{app.port}/",
             method="GET",
         ))
-        self._fetch_tokens(app.port)
+        if app.slug == "secure_api":
+            self._fetch_secure_demo_tokens(app.port)
+        else:
+            self._fetch_tokens(app.port)
 
     def _fetch_tokens(self, port: int) -> None:
         def worker():
@@ -172,6 +175,29 @@ class TargetsScreen(ctk.CTkFrame):
             except Exception:
                 return
             self.after(0, lambda: self._state.set_prefill_tokens(a, b))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _fetch_secure_demo_tokens(self, port: int) -> None:
+        """Log in as the two local demo users without adding a token dump route."""
+        def worker():
+            try:
+                with httpx.Client(timeout=2.0) as client:
+                    tokens = []
+                    for username, password in (("user-1", "pass1"), ("user-2", "pass2")):
+                        response = client.post(
+                            f"http://127.0.0.1:{port}/login",
+                            json={"username": username, "password": password},
+                        )
+                        if response.status_code != 200:
+                            return
+                        token = response.json().get("access_token")
+                        if not isinstance(token, str) or not token:
+                            return
+                        tokens.append(token)
+            except Exception:
+                return
+            self.after(0, lambda: self._state.set_prefill_tokens(*tokens))
+
         threading.Thread(target=worker, daemon=True).start()
 
     def _use_custom(self) -> None:

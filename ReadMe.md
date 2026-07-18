@@ -62,8 +62,8 @@ Nothing leaves your machine.
 
 - [Setup.md](Setup.md) - install and first-run walkthrough.
 - [Man.md](Man.md) - full manual, same content as `./auditor --man`.
-- [examples/TARGETS.md](examples/TARGETS.md) - every demo endpoint with the
-  expected findings and a copy-paste curl.
+- [examples/TARGETS.md](examples/TARGETS.md) - every vulnerable demo endpoint,
+  plus the secure comparison API, with copy-paste curls.
 
 ## Ethics
 

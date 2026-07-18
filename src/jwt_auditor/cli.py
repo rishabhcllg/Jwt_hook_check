@@ -411,6 +411,12 @@ def _print_report_summary(report: dict) -> None:
     console.print(table)
 
     findings = report.get("findings", [])
+    clean_checks = [r for r in report.get("check_results", []) if r.get("status") == "clean"]
+    if clean_checks:
+        console.print()
+        console.print(f"[green]No issue found in {len(clean_checks)} completed checks.[/green]")
+        for result in clean_checks:
+            console.print(f"  [dim]✓ {result['check']}: {result['method']}[/dim]")
     if findings:
         console.print()
         console.print(f"[bold]Findings ({len(findings)})[/bold]")

@@ -38,6 +38,20 @@ class Finding:
 
 
 @dataclass
+class CheckResult:
+    """An auditable outcome for a check, including checks that found nothing."""
+
+    check: str
+    method: str
+    status: str  # clean, findings, or error
+    finding_count: int = 0
+    error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class ScanTarget:
     url: str
     method: str = "GET"
@@ -53,6 +67,7 @@ class Report:
     finished_at: datetime | None = None
     checks_run: list[str] = field(default_factory=list)
     checks_skipped: list[str] = field(default_factory=list)
+    check_results: list[CheckResult] = field(default_factory=list)
     scan_id: str | None = None
     executive_summary: str | None = None
     llm_available: bool = False
@@ -84,6 +99,7 @@ class Report:
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
             "checks_run": self.checks_run,
             "checks_skipped": self.checks_skipped,
+            "check_results": [result.to_dict() for result in self.check_results],
             "severity_counts": self.severity_counts(),
             "executive_summary": self.executive_summary,
             "llm_available": self.llm_available,

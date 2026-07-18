@@ -396,6 +396,29 @@ class FilesScreen(ctk.CTkFrame):
                 font=ctk.CTkFont(size=11),
             ).pack(fill="x", padx=8, pady=(0, 8))
 
+        check_results = report.get("check_results", [])
+        if check_results:
+            coverage = ctk.CTkFrame(self._preview, fg_color="#020617", corner_radius=4)
+            coverage.pack(fill="x", padx=12, pady=(4, 10))
+            ctk.CTkLabel(
+                coverage, text="Check coverage",
+                font=ctk.CTkFont(size=10, weight="bold"),
+                text_color=FG_MUTED, anchor="w",
+            ).pack(fill="x", padx=8, pady=(6, 2))
+            for result in check_results:
+                status = result.get("status", "")
+                outcome = "No issue found" if status == "clean" else (
+                    f"{result.get('finding_count', 0)} finding(s)" if status == "findings" else "Could not complete"
+                )
+                ctk.CTkLabel(
+                    coverage,
+                    text=f"{outcome} — {result.get('check', '')}\n{result.get('method', '')}",
+                    wraplength=560, justify="left", anchor="w",
+                    font=ctk.CTkFont(size=10),
+                    text_color="#86efac" if status == "clean" else FG_MUTED,
+                ).pack(fill="x", padx=8, pady=2)
+            ctk.CTkLabel(coverage, text="", height=3).pack()
+
         ctk.CTkLabel(
             self._preview, text=f"Findings ({len(findings)})",
             font=ctk.CTkFont(size=12, weight="bold"),
@@ -404,7 +427,7 @@ class FilesScreen(ctk.CTkFrame):
 
         if not findings:
             ctk.CTkLabel(
-                self._preview, text="No findings.",
+                self._preview, text="No findings. See Check coverage for the tests performed.",
                 text_color=FG_MUTED, font=ctk.CTkFont(size=11),
             ).pack(pady=10)
             return

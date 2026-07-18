@@ -31,6 +31,9 @@ code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; }
 .checkmeta { color: #888; font-size: 8.5pt; margin: 2pt 0 6pt; }
 .action-list { background: #fefce8; border: 1px solid #eab308; border-radius: 3pt; padding: 10pt 14pt; margin: 12pt 0; page-break-inside: avoid; }
 .action-list ol { margin: 4pt 0 0 16pt; padding: 0; }
+.coverage { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 8.5pt; }
+.coverage th, .coverage td { padding: 5pt; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+.coverage th { color: #666; font-size: 8pt; text-transform: uppercase; }
 </style>
 </head>
 <body>
@@ -64,6 +67,18 @@ code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; }
     {% endfor %}
   </tr>
 </table>
+
+{% if report.check_results %}
+<h2>Check Coverage</h2>
+<p>Completed checks are included even when they did not identify an issue.</p>
+<table class="coverage">
+  <tr><th>Check</th><th>How it was tested</th><th>Outcome</th></tr>
+  {% for result in report.check_results %}
+  <tr><td><code>{{ result.check }}</code></td><td>{{ result.method }}</td>
+    <td>{% if result.status == 'clean' %}No issue found{% elif result.status == 'findings' %}{{ result.finding_count }} finding{{ '' if result.finding_count == 1 else 's' }}{% else %}Could not complete{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
 
 {% set critical_and_high = report.findings | selectattr('severity.value', 'ge', 3) | list %}
 {% if critical_and_high %}
