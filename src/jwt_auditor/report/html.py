@@ -7,6 +7,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from ..models import Report
 from ..paths import REPORTS_DIR, ensure_dirs
+from .filename import report_filename
 
 
 def _env() -> Environment:
@@ -33,6 +34,7 @@ def render_and_write(report: Report, scan_id: str, out_dir: Path | None = None) 
     ensure_dirs()
     target_dir = Path(out_dir) if out_dir else REPORTS_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
-    path = target_dir / f"{scan_id}.html"
+    name = report_filename(report.target.url, target_dir, "html")
+    path = target_dir / name
     path.write_text(render(report), encoding="utf-8")
     return path

@@ -13,7 +13,7 @@ class ScanConfig:
     only: set[str] = field(default_factory=set)
     skip: set[str] = field(default_factory=set)
     llm_enabled: bool = True
-    llm_model: str = "gemma:4b"
+    llm_model: str = "gemma3:4b"
     llm_base_url: str = "http://localhost:11434"
     llm_timeout: float = 30.0
     verify_tls: bool = True

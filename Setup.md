@@ -8,14 +8,14 @@ Install and first-run walkthrough. macOS or Linux.
 
     python3 --version
 
-### Ollama with gemma:4b (optional)
+### Ollama with gemma3:4b (optional)
 
 Enables AI narratives on findings and JWT commentary in the desktop app.
 Skip if you don't want it.
 
     brew install --cask ollama          # macOS
     ollama serve                        # in another terminal
-    ollama pull gemma:4b
+    ollama pull gemma3:4b
 
 Without Ollama the scan still runs, the report just doesn't have the AI
 paragraphs.

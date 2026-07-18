@@ -25,6 +25,8 @@ class ScanStatusResponse(BaseModel):
     scan_id: str
     status: Literal["queued", "running", "done", "error"]
     error: str | None = None
+    html_path: str | None = None
+    pdf_path: str | None = None
 
 
 class ScanSummaryResponse(BaseModel):
@@ -37,6 +39,8 @@ class ScanSummaryResponse(BaseModel):
     top_severity: str | None = None
     finding_count: int = 0
     error: str | None = None
+    html_path: str | None = None
+    pdf_path: str | None = None
 
 
 class HealthResponse(BaseModel):

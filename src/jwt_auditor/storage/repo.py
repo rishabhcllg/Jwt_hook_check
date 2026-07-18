@@ -23,6 +23,8 @@ class ScanSummary:
     top_severity: str | None = None
     finding_count: int = 0
     error: str | None = None
+    html_path: str | None = None
+    pdf_path: str | None = None
 
 
 @dataclass
@@ -129,6 +131,8 @@ def _to_summary(row) -> ScanSummary:
         top_severity=top_sev,
         finding_count=finding_count,
         error=row["error"],
+        html_path=row["html_path"],
+        pdf_path=row["pdf_path"],
     )
 
 

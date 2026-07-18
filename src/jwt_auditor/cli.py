@@ -30,18 +30,27 @@ FLAG_TABLE: list[tuple[str, str]] = [
     ("--only NAMES", "Run only these checks (comma-separated)"),
     ("--skip NAMES", "Skip these checks (comma-separated)"),
     ("--no-llm", "Disable Ollama enrichment"),
-    ("--llm-model NAME", "Override Ollama model (default gemma:4b)"),
+    ("--llm-model NAME", "Override Ollama model (default gemma3:4b)"),
     ("--pdf", "Also generate PDF alongside HTML"),
     ("--open", "Open the rendered report in your browser"),
     ("--list", "List past scans from the database"),
+    ("--filter TEXT", "With --list: filter by URL substring (case-insensitive)"),
+    ("--min-severity S", "With --list: keep scans whose top severity is at least S"),
     ("--show ID", "Print / open a past scan report"),
-    ("--delete ID", "Remove a scan from the database + delete its report files"),
+    ("--delete ID", "Remove a scan and its report files (asks y/N)"),
+    ("-y, --yes", "With --delete: skip the confirmation prompt"),
     ("--serve", "Run the daemon in the foreground (for debugging)"),
     ("--stop", "Stop the background daemon"),
     ("--flags", "Print every flag with a one-line description"),
     ("--man", "Print the full manual"),
     ("--version", "Print version"),
 ]
+
+SEV_ORDER = {"INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+SEV_COLOUR = {
+    "CRITICAL": "red", "HIGH": "orange3", "MEDIUM": "yellow",
+    "LOW": "cyan", "INFO": "dim",
+}
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -62,13 +71,19 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip")
     p.add_argument("--no-llm", dest="llm", action="store_false")
     p.set_defaults(llm=True)
-    p.add_argument("--llm-model", dest="llm_model", default="gemma:4b")
+    p.add_argument("--llm-model", dest="llm_model", default="gemma3:4b")
     p.add_argument("--pdf", action="store_true")
     p.add_argument("--open", dest="open_browser", action="store_true")
 
     p.add_argument("--list", dest="list_scans", action="store_true")
+    p.add_argument("--filter", dest="filter_text", metavar="TEXT")
+    p.add_argument(
+        "--min-severity", dest="min_severity",
+        choices=["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"],
+    )
     p.add_argument("--show", metavar="ID")
     p.add_argument("--delete", metavar="ID")
+    p.add_argument("-y", "--yes", dest="assume_yes", action="store_true")
     p.add_argument("--serve", action="store_true")
     p.add_argument("--stop", action="store_true")
     p.add_argument("--flags", action="store_true")
@@ -96,13 +111,13 @@ def app() -> None:
         _do_stop()
         return
     if args.list_scans:
-        _do_list()
+        _do_list(filter_text=args.filter_text, min_severity=args.min_severity)
         return
     if args.show:
         _do_show(args.show, open_browser=args.open_browser)
         return
     if args.delete:
-        _do_delete(args.delete)
+        _do_delete(args.delete, assume_yes=args.assume_yes)
         return
 
     if not args.url or not args.token:
@@ -158,30 +173,66 @@ def _do_stop() -> None:
         console.print("[dim]No daemon PID file found - nothing to stop.[/dim]")
 
 
-def _do_list() -> None:
+def _do_list(filter_text: str | None = None, min_severity: str | None = None) -> None:
     _ensure_daemon()
-    r = httpx.get(f"{BASE_URL}/api/scans", timeout=5.0)
+    r = httpx.get(f"{BASE_URL}/api/scans", timeout=5.0, params={"limit": 200})
     r.raise_for_status()
     rows = r.json()
+    total = len(rows)
+
+    if filter_text:
+        needle = filter_text.lower()
+        rows = [row for row in rows if needle in (row.get("url") or "").lower()]
+    if min_severity:
+        floor = SEV_ORDER[min_severity]
+        rows = [
+            row for row in rows
+            if SEV_ORDER.get((row.get("top_severity") or "INFO"), 0) >= floor
+        ]
+
     if not rows:
-        console.print("[dim]No scans yet. Run `auditor --url URL --token JWT` to create one.[/dim]")
+        if filter_text or min_severity:
+            console.print(
+                f"[dim]No scans match those filters "
+                f"({total} scans in DB).[/dim]"
+            )
+        else:
+            console.print(
+                "[dim]No scans yet. Run `auditor --url URL --token JWT` to create one.[/dim]"
+            )
         return
-    table = Table(title=f"Recent scans ({len(rows)})", show_header=True, header_style="bold")
+
+    title = f"Recent scans ({len(rows)}"
+    if filter_text or min_severity:
+        title += f" of {total} shown"
+        bits = []
+        if filter_text:
+            bits.append(f"url~{filter_text!r}")
+        if min_severity:
+            bits.append(f">={min_severity}")
+        title += f", filter: {' & '.join(bits)}"
+    title += ")"
+
+    table = Table(title=title, show_header=True, header_style="bold")
     table.add_column("ID", style="dim")
     table.add_column("When")
+    table.add_column("Dur", justify="right")
     table.add_column("Method")
     table.add_column("URL")
     table.add_column("Status")
     table.add_column("Top")
-    table.add_column("#")
+    table.add_column("#", justify="right")
     for row in rows:
         when = datetime.fromtimestamp(row["created_at"]).strftime("%Y-%m-%d %H:%M")
+        dur = ""
+        if row.get("completed_at"):
+            dur = f"{row['completed_at'] - row['created_at']:.1f}s"
         sev = row.get("top_severity") or "-"
-        sev_colour = {"CRITICAL": "red", "HIGH": "orange3", "MEDIUM": "yellow",
-                      "LOW": "cyan", "INFO": "dim"}.get(sev, "white")
+        sev_colour = SEV_COLOUR.get(sev, "white")
         table.add_row(
             row["id"][:8],
             when,
+            dur,
             row["method"],
             row["url"],
             row["status"],
@@ -191,22 +242,26 @@ def _do_list() -> None:
     console.print(table)
 
 
+def _resolve_scan_id(scan_id: str) -> tuple[str, dict]:
+    r = httpx.get(f"{BASE_URL}/api/scans/{scan_id}", timeout=5.0)
+    if r.status_code == 200:
+        return scan_id, r.json()
+    listing = httpx.get(f"{BASE_URL}/api/scans", timeout=5.0, params={"limit": 200}).json()
+    matches = [s for s in listing if s["id"].startswith(scan_id)]
+    if len(matches) == 1:
+        full = matches[0]["id"]
+        r = httpx.get(f"{BASE_URL}/api/scans/{full}", timeout=5.0)
+        return full, r.json()
+    if len(matches) > 1:
+        console.print(f"[red]Ambiguous ID[/red] '{scan_id}': matches {len(matches)} scans.")
+        sys.exit(4)
+    console.print(f"[red]No scan found[/red] with ID starting '{scan_id}'.")
+    sys.exit(4)
+
+
 def _do_show(scan_id: str, open_browser: bool = False) -> None:
     _ensure_daemon()
-    r = httpx.get(f"{BASE_URL}/api/scans/{scan_id}", timeout=5.0)
-    if r.status_code == 404:
-        listing = httpx.get(f"{BASE_URL}/api/scans", timeout=5.0).json()
-        matches = [s for s in listing if s["id"].startswith(scan_id)]
-        if len(matches) == 1:
-            scan_id = matches[0]["id"]
-            r = httpx.get(f"{BASE_URL}/api/scans/{scan_id}", timeout=5.0)
-        elif len(matches) > 1:
-            console.print(f"[red]Ambiguous ID[/red] '{scan_id}': matches {len(matches)} scans.")
-            sys.exit(4)
-        else:
-            console.print(f"[red]No scan found[/red] with ID starting '{scan_id}'.")
-            sys.exit(4)
-    status = r.json()
+    scan_id, status = _resolve_scan_id(scan_id)
     if status["status"] != "done":
         console.print(f"[yellow]Scan {scan_id[:8]} is {status['status']}[/yellow]")
         if status.get("error"):
@@ -214,26 +269,70 @@ def _do_show(scan_id: str, open_browser: bool = False) -> None:
         return
 
     report = httpx.get(f"{BASE_URL}/api/scans/{scan_id}/report", timeout=5.0).json()
+
+    target = report.get("target", {})
+    console.print(f"[bold]{target.get('method', 'GET')} {target.get('url', '')}[/bold]")
+    started = report.get("started_at")
+    finished = report.get("finished_at")
+    if started and finished:
+        try:
+            dt_s = datetime.fromisoformat(started)
+            dt_f = datetime.fromisoformat(finished)
+            secs = (dt_f - dt_s).total_seconds()
+            console.print(
+                f"[dim]scan {scan_id[:8]}   started {dt_s.strftime('%Y-%m-%d %H:%M:%S')}"
+                f"   duration {secs:.1f}s   {len(report.get('checks_run', []))} checks[/dim]"
+            )
+        except Exception:
+            pass
+
+    summary = report.get("executive_summary")
+    if summary:
+        console.print()
+        console.print("[bold]Executive summary[/bold]")
+        trimmed = summary if len(summary) <= 400 else summary[:400].rstrip() + "..."
+        console.print(trimmed)
+
+    console.print()
     _print_report_summary(report)
 
-    html_path = PROJECT_ROOT / "public" / "reports" / f"{scan_id}.html"
-    if html_path.exists():
+    html_path = status.get("html_path")
+    pdf_path = status.get("pdf_path")
+    if html_path and Path(html_path).exists():
         console.print(f"[green]HTML:[/green] {html_path}")
         if open_browser:
-            webbrowser.open(html_path.as_uri())
-    pdf_path = PROJECT_ROOT / "public" / "reports" / f"{scan_id}.pdf"
-    if pdf_path.exists():
+            webbrowser.open(Path(html_path).as_uri())
+    if pdf_path and Path(pdf_path).exists():
         console.print(f"[green]PDF:[/green]  {pdf_path}")
 
 
-def _do_delete(scan_id: str) -> None:
+def _do_delete(scan_id: str, assume_yes: bool = False) -> None:
     _ensure_daemon()
-    r = httpx.delete(f"{BASE_URL}/api/scans/{scan_id}", timeout=5.0)
+    full_id, status = _resolve_scan_id(scan_id)
+
+    listing = httpx.get(f"{BASE_URL}/api/scans", timeout=5.0, params={"limit": 200}).json()
+    summary = next((s for s in listing if s["id"] == full_id), None)
+
+    if not assume_yes:
+        label = full_id[:8]
+        if summary:
+            label += f"  {summary['method']} {summary['url']}"
+        console.print(f"Delete scan {label}? [y/N] ", end="")
+        try:
+            answer = input().strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            answer = ""
+        if answer not in {"y", "yes"}:
+            console.print("[dim]cancelled[/dim]")
+            return
+
+    r = httpx.delete(f"{BASE_URL}/api/scans/{full_id}", timeout=5.0)
     if r.status_code == 404:
         console.print(f"[red]No scan[/red] with ID '{scan_id}'.")
         sys.exit(4)
     r.raise_for_status()
-    console.print(f"[green]Deleted[/green] scan {scan_id[:8]}.")
+    console.print(f"[green]Deleted[/green] scan {full_id[:8]}.")
 
 
 def _do_scan(args: argparse.Namespace) -> None:
@@ -281,16 +380,19 @@ def _do_scan(args: argparse.Namespace) -> None:
     report = httpx.get(f"{BASE_URL}/api/scans/{scan_id}/report", timeout=10.0).json()
     _print_report_summary(report)
 
-    html_path = PROJECT_ROOT / "public" / "reports" / f"{scan_id}.html"
-    pdf_path = PROJECT_ROOT / "public" / "reports" / f"{scan_id}.pdf"
-    if html_path.exists():
+    html_path_str = s.get("html_path")
+    pdf_path_str = s.get("pdf_path")
+    html_path = Path(html_path_str) if html_path_str else None
+    pdf_path = Path(pdf_path_str) if pdf_path_str else None
+
+    if html_path and html_path.exists():
         console.print(f"[green]HTML report:[/green] {html_path}")
-    if pdf_path.exists():
+    if pdf_path and pdf_path.exists():
         console.print(f"[green]PDF report:[/green]  {pdf_path}")
     elif args.pdf:
         console.print("[yellow]PDF requested but not generated[/yellow] (WeasyPrint deps may be missing - `brew install pango` on macOS).")
 
-    if args.open_browser and html_path.exists():
+    if args.open_browser and html_path and html_path.exists():
         webbrowser.open(html_path.as_uri())
 
     counts = report.get("severity_counts", {})
@@ -303,23 +405,20 @@ def _print_report_summary(report: dict) -> None:
     table = Table(title="Scan Summary", show_header=True, header_style="bold")
     table.add_column("Severity", justify="left")
     table.add_column("Count", justify="right")
-    for label, colour in [
-        ("CRITICAL", "red"), ("HIGH", "orange3"),
-        ("MEDIUM", "yellow"), ("LOW", "cyan"), ("INFO", "dim"),
-    ]:
+    for label in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"):
+        colour = SEV_COLOUR[label]
         table.add_row(f"[{colour}]{label}[/{colour}]", str(counts.get(label, 0)))
     console.print(table)
 
     findings = report.get("findings", [])
     if findings:
         console.print()
-        sev_order = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
-        for f in sorted(findings, key=lambda x: sev_order.get(x["severity"], 0), reverse=True):
-            colour = {
-                "CRITICAL": "red", "HIGH": "orange3", "MEDIUM": "yellow",
-                "LOW": "cyan", "INFO": "dim",
-            }[f["severity"]]
-            console.print(f"[{colour}][{f['severity']}][/{colour}] {f['title']}  [dim]({f['check']})[/dim]")
+        console.print(f"[bold]Findings ({len(findings)})[/bold]")
+        for f in sorted(findings, key=lambda x: SEV_ORDER.get(x["severity"], 0), reverse=True):
+            colour = SEV_COLOUR.get(f["severity"], "white")
+            console.print(
+                f"  [{colour}][{f['severity']:<8}][/{colour}] {f['title']}  [dim]({f['check']})[/dim]"
+            )
 
 
 if __name__ == "__main__":

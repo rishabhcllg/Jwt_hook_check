@@ -15,7 +15,7 @@ Both talk to the same local FastAPI daemon (auto-started when needed) with
 a shared SQLite history at `data/scans.db`. Rendered HTML and PDF reports
 land in `public/reports/` and can be opened directly from either interface.
 
-Optional: local Ollama with `gemma:4b` for AI narratives on each finding.
+Optional: local Ollama with `gemma3:4b` for AI narratives on each finding.
 Nothing leaves your machine.
 
 ## Quick start

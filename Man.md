@@ -15,7 +15,7 @@ paid to test.
 
 Optional bits:
 
-- Ollama running locally with `gemma:4b` pulled - adds an AI narrative to
+- Ollama running locally with `gemma3:4b` pulled - adds an AI narrative to
   each finding. Without it the reports still render.
 - pango (`brew install pango` on macOS) - enables PDF export. Without it
   you still get HTML.
@@ -46,12 +46,12 @@ Scan inputs:
     --token-b TOKEN       optional second JWT - enables two-token BOLA
     --method METHOD       HTTP method, default GET
     --body JSON           request body for POST/PUT/PATCH
-    --wordlist PATH       extra HMAC wordlist, repeatable
+    -twordlist PATH       extra HMAC wordlist, repeatable
     --safe                skip brute-force and mutation checks
     --only NAMES          comma-separated list of checks to run
     --skip NAMES          comma-separated list of checks to skip
     --no-llm              skip Ollama enrichment
-    --llm-model NAME      override Ollama model, default gemma:4b
+    --llm-model NAME      override Ollama model, default gemma3:4b
     --pdf                 generate PDF alongside HTML
     --open                open the HTML report in a browser
 

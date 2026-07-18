@@ -102,6 +102,8 @@ def get_scan_status(scan_id: str) -> ScanStatusResponse:
         scan_id=scan_id,
         status=record.summary.status,
         error=record.summary.error,
+        html_path=record.html_path,
+        pdf_path=record.pdf_path,
     )
 
 

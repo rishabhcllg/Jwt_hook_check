@@ -84,5 +84,17 @@ class JwtInspector(ctk.CTkFrame):
         if token != self._last_token:
             return
         commentary = (resp or {}).get("commentary")
-        if commentary:
-            self.after(0, lambda: self._ai_label.configure(text=f"AI: {commentary}"))
+        if not commentary:
+            return
+
+        def apply():
+            try:
+                if self._ai_label.winfo_exists():
+                    self._ai_label.configure(text=f"AI: {commentary}")
+            except Exception:
+                pass
+
+        try:
+            self.after(0, apply)
+        except Exception:
+            pass

@@ -14,7 +14,7 @@ class LLMClient(Protocol):
 @dataclass
 class OllamaClient:
     base_url: str = "http://localhost:11434"
-    model: str = "gemma:4b"
+    model: str = "gemma3:4b"
     timeout: float = 30.0
 
     def is_available(self) -> bool:
